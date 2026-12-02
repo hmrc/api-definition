@@ -73,14 +73,6 @@ case class AWSPathParameter(
 
 object AWSAPIDefinition {
 
-  private val statusMap = Map[ApiStatus, String](
-    ApiStatus.Alpha      -> "PUBLISHED",
-    ApiStatus.Beta       -> "PUBLISHED",
-    ApiStatus.Stable     -> "PUBLISHED",
-    ApiStatus.Deprecated -> "DEPRECATED",
-    ApiStatus.Retired    -> "RETIRED"
-  )
-
   private val authTypeMap = Map[AuthType, String](
     AuthType.None        -> "None",
     AuthType.Application -> "Application %26 Application User",
@@ -101,10 +93,5 @@ object AWSAPIDefinition {
     def asAwsSafeString(context: ApiContext): String = context.value.replaceAll("/", "--")
 
     s"${asAwsSafeString(apiDefinition.context)}--$version"
-  }
-
-  def awsApiStatus(apiDefinition: StoredApiDefinition, awsAPIDefinition: AWSAPIDefinition): String = {
-    val status: ApiStatus = apiDefinition.versions.filter(apiVersion => awsAPIDefinition.version == apiVersion.versionNbr).head.status
-    statusMap.getOrElse(status, throw new IllegalArgumentException(s"Unknown Status: $status"))
   }
 }
