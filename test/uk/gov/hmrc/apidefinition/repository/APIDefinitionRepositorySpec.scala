@@ -458,8 +458,7 @@ class APIDefinitionRepositorySpec extends AsyncHmrcSpec
         IndexModel(ascending("serviceBaseUrl"), IndexOptions().name("serviceBaseUrlIndex").background(true).unique(true)),
         IndexModel(ascending("categories"), IndexOptions().name("categoriesIndex").background(true).unique(false))
       )
-
-      indexes.toSet.toString shouldBe expectedIndexes.toSet.toString
+      indexes.map(_.toString) should contain theSameElementsAs expectedIndexes.map(_.toString)
     }
 
     "use the tolerant readers" in {

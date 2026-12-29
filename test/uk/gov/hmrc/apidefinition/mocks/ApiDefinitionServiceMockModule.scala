@@ -22,7 +22,7 @@ import cats.data.NonEmptyList
 import cats.implicits.*
 import org.mockito.{ArgumentMatchersSugar, MockitoSugar}
 
-import uk.gov.hmrc.apiplatform.modules.apis.domain.models.{ApiDefinition, ServiceName, StoredApiDefinition}
+import uk.gov.hmrc.apiplatform.modules.apis.domain.models.{ApiCategory, ApiDefinition, ServiceName, StoredApiDefinition}
 import uk.gov.hmrc.apiplatform.modules.common.domain.models.ApiContext
 
 import uk.gov.hmrc.apidefinition.models.ApiEvent
@@ -92,6 +92,29 @@ trait ApiDefinitionServiceMockModule extends MockitoSugar with ArgumentMatchersS
 
       def verifyCalled(context: ApiContext) = {
         verify(aMock).fetchByContext(eqTo(context))
+      }
+    }
+
+    object FetchByCategories {
+
+      def success(apiDefinitions: List[ApiDefinition]) = {
+        when(aMock.fetchByCategories(*[List[ApiCategory]])).thenReturn(successful(apiDefinitions))
+      }
+
+      def returnsEmptyList() = {
+        when(aMock.fetchByCategories(*[List[ApiCategory]])).thenReturn(successful(List.empty))
+      }
+
+      def returnsEmptyListForCategories(categories: List[ApiCategory]) = {
+        when(aMock.fetchByCategories(eqTo(categories))).thenReturn(successful(List.empty))
+      }
+
+      def thenFails() = {
+        when(aMock.fetchByCategories(*[List[ApiCategory]])).thenReturn(failed(new RuntimeException(s"Something went wrong")))
+      }
+
+      def verifyCalled(categories: List[ApiCategory]) = {
+        verify(aMock).fetchByCategories(eqTo(categories))
       }
     }
 

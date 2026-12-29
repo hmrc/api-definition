@@ -512,11 +512,11 @@ class APIDefinitionServiceSpec
     }
 
     "return None when there is no matching API definition" in new FetchSetup {
-      ApiDefinitionRepositoryMock.FetchByCategories.returnsNone()
+      ApiDefinitionRepositoryMock.FetchByCategories.returnsEmptySeq()
 
       val response = await(underTest.fetchByCategories(List(Agents)))
 
-      response shouldBe List.empty
+      response shouldBe Seq.empty
     }
   }
 

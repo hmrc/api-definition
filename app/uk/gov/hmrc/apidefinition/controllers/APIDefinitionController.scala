@@ -106,8 +106,8 @@ class APIDefinitionController @Inject() (
     }
 
     val queryParameters: Seq[(String, String)] = request.queryString.toList.map { case (key, values) => (key, values.head) }.sorted
-    val options                            = extractQueryOptions(request)
-    lazy val errorInParams: Future[Result] = successful(BadRequest("Invalid query parameter or parameters"))
+    val options                                = extractQueryOptions(request)
+    lazy val errorInParams: Future[Result]     = successful(BadRequest("Invalid query parameter or parameters"))
 
     queryParameters match {
       case Nil | ("options", _) :: Nil                                => fetchAllPublicAPIs(options.alsoIncludeControlledApis)

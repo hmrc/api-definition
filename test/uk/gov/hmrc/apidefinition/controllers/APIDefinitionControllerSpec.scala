@@ -80,6 +80,7 @@ class APIDefinitionControllerSpec
         )
       ).toList
 
+    ApiDefinitionServiceMock.FetchByCategories.success(apiDefinitions)
     ApiDefinitionServiceMock.FetchByContext.success(apiDefinitions.head)
     ApiDefinitionServiceMock.FetchAllPublicAPIs.success(apiDefinitions)
     ApiDefinitionServiceMock.FetchAllNonPublicAPIs.success(apiDefinitions)
@@ -266,6 +267,33 @@ class APIDefinitionControllerSpec
 
       ApiDefinitionServiceMock.FetchByContext.verifyCalled(ApiContext(context))
 
+    }
+
+    "return the APIs when the category is defined and APIs exist for the category" in new QueryDispatcherSetup {
+      private val category = ApiCategory.Agents
+
+      private val result = underTest.queryDispatcher()(FakeRequest("GET", s"?categories=$category"))
+
+      status(result) shouldBe OK
+      contentAsJson(result) shouldEqual Json.toJson(apiDefinitions)
+
+      ApiDefinitionServiceMock.FetchByCategories.verifyCalled(List(category))
+    }
+
+    "return 400 when the category isn't defined" in new QueryDispatcherSetup {
+      private val result = underTest.queryDispatcher()(FakeRequest("GET", s"?categories="))
+
+      status(result) shouldBe BAD_REQUEST
+
+      contentAsString(result) shouldBe "Invalid query parameter or parameters"
+    }
+
+    "return 500 when the category is defined and the service throws an exception" in new QueryDispatcherSetup {
+      ApiDefinitionServiceMock.FetchByCategories.thenFails()
+
+      private val result = underTest.queryDispatcher()(FakeRequest("GET", s"?categories=VatMtd"))
+
+      status(result) shouldBe INTERNAL_SERVER_ERROR
     }
 
     "accept an options parameter where alsoIncludeControlledApis can be specified" when {

@@ -64,16 +64,12 @@ trait ApiDefinitionRepositoryMockModule extends MockitoSugar with ArgumentMatche
         when(aMock.fetchByCategories(*)).thenReturn(successful(apiDefinitions))
       }
 
-      def returnsNone() = {
+      def returnsEmptySeq() = {
         when(aMock.fetchByCategories(*)).thenReturn(successful(Seq.empty))
       }
 
       def returnsFor(categories: List[ApiCategory])(apiDefinitions: Seq[StoredApiDefinition]) = {
         when(aMock.fetchByCategories(eqTo(categories))).thenReturn(successful(apiDefinitions))
-      }
-
-      def returnsEmptySeq(categories: List[ApiCategory]) = {
-        when(aMock.fetchByCategories(eqTo(categories))).thenReturn(successful(Seq.empty))
       }
 
       def failsFor(categories: List[ApiCategory])(exception: RuntimeException) = {
