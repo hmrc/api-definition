@@ -24,8 +24,10 @@ import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromRegistries
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
 import org.mongodb.scala.MongoCollection
 import org.mongodb.scala.bson.conversions.Bson
-import org.mongodb.scala.model.Filters.{equal, regex}
-import org.mongodb.scala.model.{FindOneAndReplaceOptions, ReturnDocument}
+import org.mongodb.scala.model.Aggregates.filter
+import org.mongodb.scala.model.Filters.{equal, in, lte, regex}
+import org.mongodb.scala.model.Indexes.ascending
+import org.mongodb.scala.model.{FindOneAndReplaceOptions, IndexModel, IndexOptions, ReturnDocument}
 
 import play.api.Logging
 import uk.gov.hmrc.apiplatform.modules.apis.domain.models.*
@@ -44,6 +46,11 @@ class APIDefinitionRepository @Inject() (mongoComponent: MongoComponent)(using E
       domainFormat = TolerantJsonApiDefinition.tolerantFormatApiDefinition,
       indexes = Seq("context", "name", "serviceName", "serviceBaseUrl")
         .map(fieldName => createUniqueBackgroundSingleFieldAscendingIndex(fieldName, s"${fieldName}Index"))
+        :+
+          IndexModel(
+            ascending("categories"),
+            IndexOptions().name("categoriesIndex").background(true).unique(false)
+          )
     ) with Logging {
 
   override lazy val requiresTtlIndex = false
@@ -104,6 +111,19 @@ class APIDefinitionRepository @Inject() (mongoComponent: MongoComponent)(using E
       api
     } recover
       logExceptionAndThrow(s"An error occurred while retrieving API with context '${context.value}' in mongo")
+  }
+
+  def fetchByCategories(categories: List[ApiCategory]): Future[Seq[StoredApiDefinition]] = {
+    collection.aggregate(
+      Seq(
+        filter(in("categories", categories.map(Codecs.toBson)*))
+      )
+    ).toFuture()
+      .map(_.toSeq).map { apis =>
+        logger.debug(s"Retrieved API with categories '${categories.foreach(c => c.displayText)}' in mongo: '${apis.foreach(api => api.name)}''")
+        apis
+      } recover
+      logExceptionAndThrow(s"An error occurred while retrieving API with categories '${categories.foreach(c => c.displayText)}' in mongo")
   }
 
   def fetchAll(): Future[Seq[StoredApiDefinition]] = {

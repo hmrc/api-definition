@@ -143,6 +143,30 @@ class APIDefinitionRepositorySpec extends AsyncHmrcSpec
     categories = List(ApiCategory.Agents)
   )
 
+  private val selfAssessmentApiDefinition = helloApiDefinition.copy(
+    serviceName = ServiceName("self-assessment-api"),
+    serviceBaseUrl = ServiceBaseUrl("sa.com"),
+    name = ApiDefinition.Name("self-assessment-api"),
+    context = ApiContext("sa"),
+    categories = List(ApiCategory.IncomeTaxMtd)
+  )
+
+  private val vatApiDefinition = helloApiDefinition.copy(
+    serviceName = ServiceName("vat-api"),
+    serviceBaseUrl = ServiceBaseUrl("vat.com"),
+    name = ApiDefinition.Name("vat-api"),
+    context = ApiContext("vat"),
+    categories = List(ApiCategory.VatMtd)
+  )
+
+  private val txmApiDefinition = helloApiDefinition.copy(
+    serviceName = ServiceName("txm-fph-validator-api"),
+    serviceBaseUrl = ServiceBaseUrl("txm.com"),
+    name = ApiDefinition.Name("txm-fph-validator-api"),
+    context = ApiContext("txm"),
+    categories = List(ApiCategory.VatMtd, ApiCategory.IncomeTaxMtd)
+  )
+
   override val repository: APIDefinitionRepository = app.injector.instanceOf[APIDefinitionRepository]
 
   private def saveApi(repo: APIDefinitionRepository, apiDefinition: StoredApiDefinition): Future[StoredApiDefinition] = {
@@ -197,7 +221,6 @@ class APIDefinitionRepositorySpec extends AsyncHmrcSpec
       retrieved shouldBe List(helloApiDefinition, calendarApiDefinition)
 
     }
-
   }
 
   "fetchByServiceName()" should {
@@ -291,6 +314,38 @@ class APIDefinitionRepositorySpec extends AsyncHmrcSpec
       val retrieved = await(repository.fetchAllByTopLevelContext(ApiContext("individuals")))
 
       retrieved.size shouldBe 0
+    }
+  }
+
+  "fetchByCategories()" should {
+
+    "return api definitions which have a category of VatMtd" in {
+      await(repository.save(vatApiDefinition))
+      await(repository.save(selfAssessmentApiDefinition))
+      await(repository.save(txmApiDefinition))
+
+      val retrieved = await(repository.fetchByCategories(List(ApiCategory.VatMtd)))
+      retrieved should contain.allOf(vatApiDefinition, txmApiDefinition)
+      retrieved should not contain selfAssessmentApiDefinition
+    }
+
+    "return api definitions which have a category of IncomeTaxMtd" in {
+      await(repository.save(vatApiDefinition))
+      await(repository.save(selfAssessmentApiDefinition))
+      await(repository.save(txmApiDefinition))
+
+      val retrieved = await(repository.fetchByCategories(List(ApiCategory.IncomeTaxMtd)))
+      retrieved should contain.allOf(selfAssessmentApiDefinition, txmApiDefinition)
+      retrieved should not contain vatApiDefinition
+    }
+
+    "return api definitions which have a category of VatMtd OR IncomeTaxMtd" in {
+      await(repository.save(vatApiDefinition))
+      await(repository.save(selfAssessmentApiDefinition))
+      await(repository.save(txmApiDefinition))
+
+      val retrieved = await(repository.fetchByCategories(List(ApiCategory.VatMtd, ApiCategory.IncomeTaxMtd)))
+      retrieved should contain.allOf(vatApiDefinition, selfAssessmentApiDefinition, txmApiDefinition)
     }
   }
 
@@ -400,7 +455,8 @@ class APIDefinitionRepositorySpec extends AsyncHmrcSpec
         IndexModel(ascending("context"), IndexOptions().name("contextIndex").background(true).unique(true)),
         IndexModel(ascending("name"), IndexOptions().name("nameIndex").background(true).unique(true)),
         IndexModel(ascending("serviceName"), IndexOptions().name("serviceNameIndex").background(true).unique(true)),
-        IndexModel(ascending("serviceBaseUrl"), IndexOptions().name("serviceBaseUrlIndex").background(true).unique(true))
+        IndexModel(ascending("serviceBaseUrl"), IndexOptions().name("serviceBaseUrlIndex").background(true).unique(true)),
+        IndexModel(ascending("categories"), IndexOptions().name("categoriesIndex").background(true).unique(false))
       )
 
       indexes.toSet.toString shouldBe expectedIndexes.toSet.toString

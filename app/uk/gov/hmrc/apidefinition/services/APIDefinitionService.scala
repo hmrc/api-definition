@@ -188,6 +188,10 @@ class APIDefinitionService @Inject() (
     apiDefinitionRepository.fetchByContext(context).map(_.map(convertOne))
   }
 
+  def fetchByCategories(categories: List[ApiCategory]): Future[List[ApiDefinition]] = {
+    apiDefinitionRepository.fetchByCategories(categories).map(convertMany)
+  }
+
   def fetchByServiceBaseUrl(serviceBaseUrl: String): Future[Option[ApiDefinition]] = {
     apiDefinitionRepository.fetchByServiceBaseUrl(serviceBaseUrl).map(_.map(convertOne))
   }

@@ -24,6 +24,7 @@ import cats.data.NonEmptyList
 import cats.data.Validated.Valid
 import cats.implicits.*
 
+import uk.gov.hmrc.apiplatform.modules.apis.domain.models.ApiCategory.{Agents, IncomeTaxMtd, VatMtd}
 import uk.gov.hmrc.apiplatform.modules.apis.domain.models.ApiDefinition.{Name as ApiName, *}
 import uk.gov.hmrc.apiplatform.modules.apis.domain.models.Endpoint.*
 import uk.gov.hmrc.apiplatform.modules.apis.domain.models.{ApiStatus, *}
@@ -60,6 +61,19 @@ class APIDefinitionServiceSpec
       List(ApiCategory.Other)
     )
 
+  private def aStoredApiDefinition(categories: List[ApiCategory] = List(ApiCategory.Other)) =
+    StoredApiDefinition(
+      ServiceName("service"),
+      ServiceBaseUrl("http://service"),
+      ApiName("name"),
+      Description("description"),
+      context,
+      List(aVersion(version = ApiVersionNbr("1.0"), access = ApiAccessType.Public)),
+      false,
+      None,
+      categories
+    )
+
   private def anApiDefinition(context: ApiContext, versions: ApiVersion*) =
     ApiDefinition(
       ServiceName("service"),
@@ -71,6 +85,19 @@ class APIDefinitionServiceSpec
       false,
       None,
       List(ApiCategory.Other)
+    )
+
+  private def anApiDefinition(categories: List[ApiCategory] = List(ApiCategory.Other)) =
+    ApiDefinition(
+      ServiceName("service"),
+      ServiceBaseUrl("http://service"),
+      ApiName("name"),
+      Description("description"),
+      context,
+      List(aVersion(version = ApiVersionNbr("1.0"), access = ApiAccessType.Public)).map(v => v.versionNbr -> v).toMap,
+      false,
+      None,
+      categories
     )
 
   trait Setup extends APIEventRepositoryMockModule with ApiDefinitionRepositoryMockModule with NotificationServiceMockModule {
@@ -148,6 +175,25 @@ class APIDefinitionServiceSpec
     val definition       = anApiDefinition(context, versions*)
 
     ApiDefinitionRepositoryMock.FetchByServiceName.returnsFor(serviceName)(storedDefinition)
+  }
+
+  trait FetchByCategorySetup extends Setup {
+
+    val vatMtdStoredDefinition             = aStoredApiDefinition(List(ApiCategory.VatMtd))
+    val incomeTaxMtdStoredDefinition       = aStoredApiDefinition(List(ApiCategory.IncomeTaxMtd))
+    val vatAndIncomeTaxMtdStoredDefinition = aStoredApiDefinition(List(ApiCategory.VatMtd, ApiCategory.IncomeTaxMtd))
+    val vatMtdDefinition                   = anApiDefinition(List(ApiCategory.VatMtd))
+    val incomeTaxMtdDefinition             = anApiDefinition(List(ApiCategory.IncomeTaxMtd))
+    val vatAndIncomeTaxMtdDefinition       = anApiDefinition(List(ApiCategory.VatMtd, ApiCategory.IncomeTaxMtd))
+
+    ApiDefinitionRepositoryMock.FetchByCategories.returnsFor(List(ApiCategory.VatMtd))(Seq(vatMtdStoredDefinition, vatAndIncomeTaxMtdStoredDefinition))
+    ApiDefinitionRepositoryMock.FetchByCategories.returnsFor(List(ApiCategory.IncomeTaxMtd))(Seq(incomeTaxMtdStoredDefinition, vatAndIncomeTaxMtdStoredDefinition))
+    ApiDefinitionRepositoryMock.FetchByCategories.returnsFor(List(ApiCategory.VatMtd, ApiCategory.IncomeTaxMtd))(Seq(
+      vatMtdStoredDefinition,
+      incomeTaxMtdStoredDefinition,
+      vatAndIncomeTaxMtdStoredDefinition
+    ))
+
   }
 
   "validate" should {
@@ -443,6 +489,34 @@ class APIDefinitionServiceSpec
       val response = await(underTest.fetchByServiceName(serviceName))
 
       response shouldBe None
+    }
+  }
+
+  "fetchByCategories" should {
+    "return API definitions with a category of VatMtd" in new FetchByCategorySetup {
+      val response = await(underTest.fetchByCategories(List(VatMtd)))
+
+      response shouldBe List(vatMtdDefinition, vatAndIncomeTaxMtdDefinition)
+    }
+
+    "return API definitions with a category of IncomeTaxMtd" in new FetchByCategorySetup {
+      val response = await(underTest.fetchByCategories(List(IncomeTaxMtd)))
+
+      response shouldBe List(incomeTaxMtdDefinition, vatAndIncomeTaxMtdDefinition)
+    }
+
+    "return API definitions with a category of VatMtd or IncomeTaxMtd" in new FetchByCategorySetup {
+      val response = await(underTest.fetchByCategories(List(VatMtd, IncomeTaxMtd)))
+
+      response shouldBe List(vatMtdDefinition, incomeTaxMtdDefinition, vatAndIncomeTaxMtdDefinition)
+    }
+
+    "return None when there is no matching API definition" in new FetchSetup {
+      ApiDefinitionRepositoryMock.FetchByCategories.returnsNone()
+
+      val response = await(underTest.fetchByCategories(List(Agents)))
+
+      response shouldBe List.empty
     }
   }
 
