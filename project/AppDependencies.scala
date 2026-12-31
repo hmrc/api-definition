@@ -3,7 +3,7 @@ import sbt.*
 object AppDependencies {
   def apply(): Seq[ModuleID] = dependencies ++ testDependencies
 
-  private val bootstrapVersion    = "10.7.0"
+  private val bootstrapVersion    = "10.10.0"
   private val mongoPlayVersion    = "2.14.0"
   private val apiDomainVersion    = "1.8.0"
   private val commonDomainVersion = "1.4.0"
