@@ -98,17 +98,24 @@ class APIDefinitionController @Inject() (
   }
 
   def queryDispatcher(): Action[AnyContent] = Action.async { implicit request =>
-    val queryParameters: Seq[(String, String)] = request.queryString.toList.map { case (key, values) => (key, values.head) }.sorted
 
-    val options                            = extractQueryOptions(request)
-    lazy val errorInParams: Future[Result] = successful(BadRequest("Invalid query parameter or parameters"))
+    def convertToCategories(categories: String): List[ApiCategory] = {
+      if (categories.nonEmpty) {
+        categories.split(',').iterator.flatMap(ApiCategory.apply).toList
+      } else List.empty
+    }
+
+    val queryParameters: Seq[(String, String)] = request.queryString.toList.map { case (key, values) => (key, values.head) }.sorted
+    val options                                = extractQueryOptions(request)
+    lazy val errorInParams: Future[Result]     = successful(BadRequest("Invalid query parameter or parameters"))
 
     queryParameters match {
-      case Nil | ("options", _) :: Nil                  => fetchAllPublicAPIs(options.alsoIncludeControlledApis)
-      case ("context", context) :: Nil                  => fetchByContext(ApiContext(context))
-      case ("type", typeValue) :: Nil                   => fetchDefinitionsByType(typeValue, options.alsoIncludeControlledApis)
-      case ("options", _) :: ("type", typeValue) :: Nil => fetchDefinitionsByType(typeValue, options.alsoIncludeControlledApis)
-      case _                                            => errorInParams
+      case Nil | ("options", _) :: Nil                                => fetchAllPublicAPIs(options.alsoIncludeControlledApis)
+      case ("context", context) :: Nil                                => fetchByContext(ApiContext(context))
+      case ("categories", categories) :: Nil if (categories.nonEmpty) => fetchByCategories(convertToCategories(categories))
+      case ("type", typeValue) :: Nil                                 => fetchDefinitionsByType(typeValue, options.alsoIncludeControlledApis)
+      case ("options", _) :: ("type", typeValue) :: Nil               => fetchDefinitionsByType(typeValue, options.alsoIncludeControlledApis)
+      case _                                                          => errorInParams
     }
   }
 
@@ -157,6 +164,10 @@ class APIDefinitionController @Inject() (
         case Some(api) => Ok(Json.toJson(api)).withHeaders(HeaderNames.CACHE_CONTROL -> s"max-age=$fetchByContextTtlInSeconds")
         case _         => NotFound(error(ApiDefinitionNotFound, "No API Definition was found"))
       } recover recovery
+  }
+
+  private def fetchByCategories(categories: List[ApiCategory]) = {
+    apiDefinitionService.fetchByCategories(categories).map(apiDefinitionToResult) recover recovery
   }
 
   private def fetchDefinitionsByType(typeParam: String, alsoIncludeControlledApis: Boolean) = {

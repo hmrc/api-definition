@@ -21,7 +21,7 @@ import scala.concurrent.Future.{failed, successful}
 import org.mockito.verification.VerificationMode
 import org.mockito.{ArgumentMatchersSugar, MockitoSugar}
 
-import uk.gov.hmrc.apiplatform.modules.apis.domain.models.{ServiceName, StoredApiDefinition}
+import uk.gov.hmrc.apiplatform.modules.apis.domain.models.{ApiCategory, ServiceName, StoredApiDefinition}
 import uk.gov.hmrc.apiplatform.modules.common.domain.models.ApiContext
 
 import uk.gov.hmrc.apidefinition.repository.APIDefinitionRepository
@@ -55,6 +55,29 @@ trait ApiDefinitionRepositoryMockModule extends MockitoSugar with ArgumentMatche
 
       def verifyCalledFor(serviceName: ServiceName, verifcationMode: VerificationMode = times(1)) = {
         verify(aMock, verifcationMode).fetchByServiceName(eqTo(serviceName))
+      }
+    }
+
+    object FetchByCategories {
+
+      def returns(apiDefinitions: Seq[StoredApiDefinition]) = {
+        when(aMock.fetchByCategories(*)).thenReturn(successful(apiDefinitions))
+      }
+
+      def returnsEmptySeq() = {
+        when(aMock.fetchByCategories(*)).thenReturn(successful(Seq.empty))
+      }
+
+      def returnsFor(categories: List[ApiCategory])(apiDefinitions: Seq[StoredApiDefinition]) = {
+        when(aMock.fetchByCategories(eqTo(categories))).thenReturn(successful(apiDefinitions))
+      }
+
+      def failsFor(categories: List[ApiCategory])(exception: RuntimeException) = {
+        when(aMock.fetchByCategories(eqTo(categories))).thenReturn(failed(exception))
+      }
+
+      def verifyCalledFor(categories: List[ApiCategory], verificationMode: VerificationMode = times(1)) = {
+        verify(aMock, verificationMode).fetchByCategories(eqTo(categories))
       }
     }
 
